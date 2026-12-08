@@ -33,6 +33,7 @@ import { get, isPortReachable } from './utils/utils.js';
 // import { captureGroupedSentryError } from './utils/sentry.js';
 import { zeroProfileBookmarks } from './utils/zero-profile-bookmarks.js';
 import { parseProfilePreferences } from './utils/profile-preferences.js';
+import { describeProxyError, proxyCheckError } from './utils/proxy-error.js';
 import { zeroProfilePreferences } from './utils/zero-profile-preferences.js';
 
 const { access, unlink, writeFile, readFile, mkdir, copyFile } = _promises;
@@ -565,7 +566,7 @@ export class GoLogin {
         name: 'getTimeZone',
         promise: this.getTimeZone(proxy).catch((e) => {
           console.error('Proxy Error. Check it and try again.');
-          throw new Error(`Proxy Error. ${e.message}`);
+          throw proxyCheckError(e);
         }),
       }),
       withTiming({ name: 'initCookiesFile', promise: this.initCookiesFile(profile) }),
@@ -982,7 +983,10 @@ export class GoLogin {
         maxAttempts: this.proxyCheckAttempts,
         method: 'GET',
       }).catch((e) => {
-        throw new Error(`${e.message}${isGologinProxy ? ' (Gologin)' : ''}`);
+        const error = new Error(`${describeProxyError(e)}${isGologinProxy ? ' (Gologin)' : ''}`, { cause: e });
+        error.code = e?.code;
+        error.statusCode = e?.statusCode;
+        throw error;
       });
     } else {
       data = await makeRequest(TIMEZONE_URL, { timeout: this.proxyCheckTimeout, maxAttempts: this.proxyCheckAttempts, method: 'GET' });
@@ -1030,7 +1034,7 @@ export class GoLogin {
     const agent = new SocksProxyAgent(proxy);
 
     const checkData = await checkSocksProxy(agent).catch((e) => {
-      throw new Error(`Proxy Error. ${e.message}`);
+      throw new Error(`Proxy Error. ${describeProxyError(e)}`, { cause: e });
     });
 
     const body = checkData.body || {};

@@ -9,6 +9,7 @@ Combined changelog for GoLogin node.js SDK
 * `start()` no longer fails with `Unexpected end of JSON input` (or another JSON error) when the profile's `Default/Preferences` file is empty, cut short or not a JSON object. The profile now starts with the zero profile preferences, a warning naming the profile is logged, and the fixed file is saved with the profile. Other profile data (cookies, bookmarks, history, extensions) is kept
 * A profile with no `Default/Preferences` file now starts with the zero profile preferences instead of an empty `{}`
 * When the profile download fails, `start()` now fails with `Profile download failed: <reason> (<network error code>)` instead of starting the browser with an empty profile. The error has `code: 'PROFILE_DOWNLOAD_FAILED'` and keeps the original error as `cause`
+* `Proxy Error.` from `start()` now always says why the proxy check failed. Before, the message was empty after `Proxy Error.` when the proxy answered with an HTTP error and no body (for example `407` for wrong proxy credentials) or when the connection was refused. Now it is, for example, `Proxy Error. HTTP 407 Proxy Authentication Required` or `Proxy Error. connect ECONNREFUSED 1.2.3.4:8080`. An HTTP error body is kept after the status, cut to 200 characters. The error keeps `code` and `statusCode`, and the original error as `cause`. SOCKS proxy errors no longer say `Proxy Error. Proxy Error.`
 
 ## [3.0.11] 2026-11-24
 
