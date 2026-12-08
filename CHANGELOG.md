@@ -2,6 +2,14 @@
 
 Combined changelog for GoLogin node.js SDK
 
+## [3.0.12] 2026-12-08
+
+### Fixes
+
+* `start()` no longer fails with `Unexpected end of JSON input` (or another JSON error) when the profile's `Default/Preferences` file is empty, cut short or not a JSON object. The profile now starts with the zero profile preferences, a warning naming the profile is logged, and the fixed file is saved with the profile. Other profile data (cookies, bookmarks, history, extensions) is kept
+* A profile with no `Default/Preferences` file now starts with the zero profile preferences instead of an empty `{}`
+* When the profile download fails, `start()` now fails with `Profile download failed: <reason> (<network error code>)` instead of starting the browser with an empty profile. The error has `code: 'PROFILE_DOWNLOAD_FAILED'` and keeps the original error as `cause`
+
 ## [3.0.11] 2026-11-24
 
 ### Features

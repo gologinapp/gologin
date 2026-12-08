@@ -32,6 +32,7 @@ import {
 import { get, isPortReachable } from './utils/utils.js';
 // import { captureGroupedSentryError } from './utils/sentry.js';
 import { zeroProfileBookmarks } from './utils/zero-profile-bookmarks.js';
+import { parseProfilePreferences } from './utils/profile-preferences.js';
 import { zeroProfilePreferences } from './utils/zero-profile-preferences.js';
 
 const { access, unlink, writeFile, readFile, mkdir, copyFile } = _promises;
@@ -579,9 +580,9 @@ export class GoLogin {
 
         const prefFileExists = await access(pref_file_name).then(() => true).catch(() => false);
         if (!prefFileExists) {
-          debug('Preferences file not exists waiting', pref_file_name, '. Using empty profile');
+          debug('Preferences file not exists waiting', pref_file_name, '. Using zero profile preferences');
           await mkdir(join(profilePath, 'Default'), { recursive: true });
-          await writeFile(pref_file_name, '{}');
+          await writeFile(pref_file_name, JSON.stringify(zeroProfilePreferences));
         }
       })(),
     });
@@ -591,7 +592,10 @@ export class GoLogin {
       promise: readFile(join(profilePath, 'Default', 'Preferences')),
     });
 
-    const preferences = JSON.parse(preferences_raw.toString());
+    const { preferences, reset: preferencesReset } = parseProfilePreferences(preferences_raw);
+    if (preferencesReset) {
+      console.warn(`Profile ${this.profile_id}: Preferences file is ${preferencesReset}, starting from zero profile preferences`);
+    }
     const chromeExtensions = get(profile, 'chromeExtensions') || [];
     const userChromeExtensions = get(profile, 'userChromeExtensions') || [];
     const allExtensions = [...new Set([...chromeExtensions, ...userChromeExtensions])];
