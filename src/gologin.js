@@ -17,6 +17,7 @@ import { STORAGE_GATEWAY_BASE_URL } from './utils/constants.js';
 import { checkSocksProxy, makeRequest } from './utils/http.js';
 import { browserNotStartedError, watchBrowserProcess } from './utils/browser-start-error.js';
 import { describeBlockedArgument, filterCloudLaunchArguments } from './utils/launch-arguments.js';
+import { profileDownloadError } from './utils/profile-download-error.js';
 import {
   // ensureSentryInitialized,
   loadBrowserChecker,
@@ -418,17 +419,14 @@ export class GoLogin {
     const profileZipExists = await access(this.profile_zip_path).then(() => true).catch(() => false);
 
     if (!(local && profileZipExists)) {
-      try {
-        const [, profileData] = await Promise.all([
-          loadDecompress(),
-          this.getProfileS3(),
-        ]);
+      const [, profileData] = await Promise.all([
+        loadDecompress(),
+        this.getProfileS3().catch((e) => {
+          throw profileDownloadError(e);
+        }),
+      ]);
 
-        profile_folder = profileData;
-      } catch (e) {
-        debug('Cannot get profile - using empty', e);
-        await loadDecompress();
-      }
+      profile_folder = profileData;
 
       debug('FILE READY', this.profile_zip_path);
       await writeFile(this.profile_zip_path, profile_folder);
