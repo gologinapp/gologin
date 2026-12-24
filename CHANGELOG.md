@@ -2,6 +2,16 @@
 
 Combined changelog for GoLogin node.js SDK
 
+## [3.0.13] 2026-12-24
+
+### Features
+
+* When the IP check at `geo.myip.link` fails or returns an unusable answer, the SDK now asks `ip.floppydata.org` through the same proxy before reporting a proxy error. If both fail, the error describes the first failure
+
+### Fixes
+
+* The SOCKS proxy check now really stops after 8 seconds, and an answer that is not JSON no longer crashes the process
+
 ## [3.0.12] 2026-12-08
 
 ### Fixes

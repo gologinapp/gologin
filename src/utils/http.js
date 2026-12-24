@@ -6,11 +6,10 @@ import { loadHttpsProxyAgent } from './lazy-deps.js';
 
 const { version } = packageJson;
 
-const TIMEZONE_URL = 'https://geo.myip.link';
-
 const DEFAULT_TIMEOUT_MS = 30000;
 const DEFAULT_MAX_ATTEMPTS = 1;
 const DEFAULT_RETRY_DELAY_MS = 1000;
+const SOCKS_CHECK_TIMEOUT_MS = 8000;
 
 const delay = (timeMs) => new Promise((resolve) => setTimeout(resolve, timeMs));
 
@@ -381,18 +380,28 @@ export const fetchToWriteStream = async (url, writeStream, options = {}) => {
   });
 };
 
-export const checkSocksProxy = async (agent) => new Promise((resolve, reject) => {
-  _get(TIMEZONE_URL, { agent, timeout: 8000 }, (res) => {
+export const checkSocksProxy = async ({ agent, url, timeout = SOCKS_CHECK_TIMEOUT_MS }) => new Promise((resolve, reject) => {
+  const signal = AbortSignal.timeout(timeout);
+  signal.addEventListener('abort', () => reject(new Error(`Request timeout after ${timeout}ms`)), { once: true });
+
+  _get(url, { agent, signal }, (res) => {
     let resultResponse = '';
     res.on('data', (data) => {
       resultResponse += data;
     });
 
     res.on('end', () => {
-      resolve({
-        ...res,
-        body: JSON.parse(resultResponse),
-      });
+      if (res.statusCode >= 400) {
+        const error = new Error(resultResponse);
+        error.statusCode = res.statusCode;
+        reject(error);
+
+        return;
+      }
+
+      resolve(resultResponse);
     });
-  }).on('error', (err) => reject(err));
+
+    res.on('error', reject);
+  }).on('error', reject);
 });

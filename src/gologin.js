@@ -14,6 +14,7 @@ import { INDEXED_DB_DIRECTORY } from './profile/profile-directories-to-remove.js
 import { checkAutoLang, getIntlProfileConfig, getLinuxLocaleEnv, securedOrbitaOpts } from './utils/browser.js';
 import { API_URL, ensureDirectoryExists, FALLBACK_API_URL, getOsAdvanced } from './utils/common.js';
 import { STORAGE_GATEWAY_BASE_URL } from './utils/constants.js';
+import { requestGeoWithFallback } from './utils/geo-check.js';
 import { checkSocksProxy, makeRequest } from './utils/http.js';
 import { browserNotStartedError, watchBrowserProcess } from './utils/browser-start-error.js';
 import { describeBlockedArgument, filterCloudLaunchArguments } from './utils/launch-arguments.js';
@@ -40,7 +41,6 @@ const { access, unlink, writeFile, readFile, mkdir, copyFile } = _promises;
 
 const SEPARATOR = sep;
 const OS_PLATFORM = process.platform;
-const TIMEZONE_URL = 'https://geo.myip.link';
 const PROXY_NONE = 'none';
 
 const debug = debugDefault('gologin');
@@ -959,7 +959,7 @@ export class GoLogin {
 
     const isGologinProxy = proxy?.host?.includes('floppydata.com');
 
-    let data = null;
+    const requestOptions = { timeout: this.proxyCheckTimeout, maxAttempts: this.proxyCheckAttempts, method: 'GET' };
     if (proxy && proxy.mode !== PROXY_NONE) {
       if (proxy.mode.includes('socks')) {
         for (let i = 0; i < 5; i++) {
@@ -975,25 +975,19 @@ export class GoLogin {
       }
 
       const proxyUrl = `${proxy.mode}://${proxy.username}:${proxy.password}@${proxy.host}:${proxy.port}`;
-      debug(`getTimeZone start ${TIMEZONE_URL}`, proxyUrl);
+      debug('getTimeZone start', proxyUrl);
 
-      data = await makeRequest(TIMEZONE_URL, {
-        proxy: proxyUrl,
-        timeout: this.proxyCheckTimeout,
-        maxAttempts: this.proxyCheckAttempts,
-        method: 'GET',
-      }).catch((e) => {
+      this._tz = await requestGeoWithFallback((url) => makeRequest(url, { ...requestOptions, proxy: proxyUrl })).catch((e) => {
         const error = new Error(`${describeProxyError(e)}${isGologinProxy ? ' (Gologin)' : ''}`, { cause: e });
         error.code = e?.code;
         error.statusCode = e?.statusCode;
         throw error;
       });
     } else {
-      data = await makeRequest(TIMEZONE_URL, { timeout: this.proxyCheckTimeout, maxAttempts: this.proxyCheckAttempts, method: 'GET' });
+      this._tz = await requestGeoWithFallback((url) => makeRequest(url, requestOptions));
     }
 
-    debug('getTimeZone finish', data);
-    this._tz = JSON.parse(data);
+    debug('getTimeZone finish', this._tz);
 
     if (proxy?.id) {
       const statusBody = {
@@ -1033,17 +1027,14 @@ export class GoLogin {
     const SocksProxyAgent = await loadSocksProxyAgent();
     const agent = new SocksProxyAgent(proxy);
 
-    const checkData = await checkSocksProxy(agent).catch((e) => {
-      throw new Error(`Proxy Error. ${describeProxyError(e)}`, { cause: e });
+    this._tz = await requestGeoWithFallback((url) => checkSocksProxy({ agent, url })).catch((e) => {
+      const error = new Error(`Proxy Error. ${describeProxyError(e)}`, { cause: e });
+      error.code = e?.code;
+      error.statusCode = e?.statusCode;
+      throw error;
     });
 
-    const body = checkData.body || {};
-    if (!body.ip && checkData.statusCode.toString().startsWith('4')) {
-      throw checkData;
-    }
-
-    debug('getTimeZone finish', body.body);
-    this._tz = body;
+    debug('getTimeZone finish', this._tz);
 
     if (proxy.id) {
       const statusBody = {
