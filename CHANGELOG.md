@@ -7,6 +7,7 @@ Combined changelog for GoLogin node.js SDK
 ### Features
 
 * When the IP check at `geo.myip.link` fails or returns an unusable answer, the SDK now asks `ip.floppydata.org` through the same proxy before reporting a proxy error. If both fail, the error describes the first failure
+* The proxy check now tries each URL once by default instead of twice. Set `proxyCheckAttempts` to try each URL more times
 
 ### Fixes
 

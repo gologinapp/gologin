@@ -96,7 +96,7 @@ export class GoLogin {
     this.browserMajorVersion = options.browserMajorVersion || 0;
     this.newProxyOrbitaMajorVersion = 135;
     this.proxyCheckTimeout = options.proxyCheckTimeout || 10 * 1000;
-    this.proxyCheckAttempts = options.proxyCheckAttempts || 2;
+    this.proxyCheckAttempts = options.proxyCheckAttempts || 1;
     this.customChromeFrame = options.customChromeFrame;
 
     if (options.tmpdir) {

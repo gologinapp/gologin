@@ -125,7 +125,7 @@ const withServer = async (onConnection, run) => {
 
 const EXPECTED_HOSTS = [GEO_CHECK_URL, GEO_CHECK_FALLBACK_URL].map((url) => new URL(url).hostname);
 
-test('getTimeZone asks both checkers through an HTTP proxy', async () => {
+const getHostsAskedThroughHttpProxy = async (options) => {
   const hosts = [];
   const onConnection = (socket) => {
     socket.on('error', () => {});
@@ -136,12 +136,25 @@ test('getTimeZone asks both checkers through an HTTP proxy', async () => {
   };
 
   await withServer(onConnection, async (port) => {
-    const gl = new GoLogin({ proxyCheckTimeout: 3000, proxyCheckAttempts: 1 });
+    const gl = new GoLogin({ proxyCheckTimeout: 3000, ...options });
 
     await assert.rejects(gl.getTimeZone({ mode: 'http', host: '127.0.0.1', port, username: 'u', password: 'p' }), /HTTP 502 Bad Gateway/);
   });
 
-  assert.deepEqual(hosts, EXPECTED_HOSTS);
+  return hosts;
+};
+
+test('getTimeZone asks each checker once through an HTTP proxy by default', async () => {
+  assert.deepEqual(await getHostsAskedThroughHttpProxy({}), EXPECTED_HOSTS);
+});
+
+test('getTimeZone tries each checker proxyCheckAttempts times when it is set', async () => {
+  const [primaryHost, fallbackHost] = EXPECTED_HOSTS;
+
+  assert.deepEqual(
+    await getHostsAskedThroughHttpProxy({ proxyCheckAttempts: 2 }),
+    [primaryHost, primaryHost, fallbackHost, fallbackHost],
+  );
 });
 
 test('getTimeZone asks both checkers through a SOCKS proxy', async () => {
